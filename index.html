@@ -1,0 +1,89 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>XAUUSD Live Chart (BOS)</title>
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    body { margin: 0; background: #111; }
+    #chart { width: 100%; height: 100vh; }
+    #controls {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(0,0,0,0.7); padding: 10px; border-radius: 8px;
+    }
+    button {
+      margin: 5px; padding: 5px 10px; cursor: pointer; border: none;
+      border-radius: 5px; background: #007bff; color: white;
+    }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <button onclick="loadData('5m')">5 دقیقه</button>
+    <button onclick="loadData('15m')">15 دقیقه</button>
+    <button onclick="loadData('1h')">1 ساعت</button>
+  </div>
+  <div id="chart"></div>  <script>
+    const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+      layout: { background: { color: '#111' }, textColor: '#DDD' },
+      grid: { vertLines: { color: '#333' }, horzLines: { color: '#333' } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: 'blue', downColor: 'red',
+      borderUpColor: 'blue', borderDownColor: 'red',
+      wickUpColor: 'blue', wickDownColor: 'red',
+    });
+
+    let bosLines = [];
+
+    function clearBosLines() {
+      bosLines.forEach(line => chart.removeSeries(line));
+      bosLines = [];
+    }
+
+    function checkBOS(candles) {
+      clearBosLines();
+      const pipSize = 0.1;
+      const pipThreshold = 17 * pipSize;
+
+      for (let i = 2; i < candles.length; i++) {
+        let last3 = candles.slice(i - 2, i + 1);
+        let valid = last3.every(c => Math.abs(c.close - c.open) >= pipThreshold);
+
+        if (valid) {
+          let bosLevel = last3[2].close;
+          let bosLine = chart.addLineSeries({ color: 'yellow', lineWidth: 2 });
+          bosLine.setData([
+            { time: last3[0].time, value: bosLevel },
+            { time: last3[2].time, value: bosLevel }
+          ]);
+          bosLines.push(bosLine);
+        }
+      }
+    }
+
+    async function loadData(interval = '5m') {
+      clearBosLines();
+      let url = https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=${interval}&range=1d;
+      let response = await fetch(url);
+      let data = await response.json();
+
+      let timestamps = data.chart.result[0].timestamp;
+      let quotes = data.chart.result[0].indicators.quote[0];
+
+      let formatted = timestamps.map((t, i) => ({
+        time: t,
+        open: quotes.open[i],
+        high: quotes.high[i],
+        low: quotes.low[i],
+        close: quotes.close[i],
+      }));
+
+      candleSeries.setData(formatted);
+      checkBOS(formatted);
+    }
+
+    loadData();
+  </script></body>
+</html>
